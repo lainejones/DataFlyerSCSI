@@ -55,7 +55,7 @@ SCSI and IDE commands apart, so no IDE access can land while the switch is on SC
 - **An installer** (install, update, remove) that edits the startup files for you, turns the
   original software's lines into comments and scans the SCSI port;
   **an AmigaGuide manual**; test and diagnostic tools.
-- Small: the driver is 15 KB; it runs on the A1200's 68EC020 and on any accelerator.
+- Small: the driver is 18 KB; it runs on the A1200's 68EC020 and on any accelerator.
 
 Two things the board itself rules out: **interrupts** (the SCSI chip's interrupt pin reaches
 no CPU interrupt line; measured, see `docs/hardware.md`), so the driver polls, but it sleeps
@@ -65,6 +65,19 @@ Data still moves through the CPU, as on any 53C80 board without DMA, in bursts o
 512 bytes with interrupts off (an interrupt in the middle of the bus handshake stalls the
 drive; the original driver does the same). Between bursts the system gets its interrupts and
 its other tasks, but during a large transfer the CPU is mostly busy moving bytes.
+
+## Installing
+
+1. Download the `.lha` from the
+   [latest release](https://github.com/lainejones/DataFlyerSCSI/releases/latest)
+   and unpack it on the Amiga.
+2. Double-click `Install_DataFlyerSCSI`. It copies the driver, looks at the SCSI port,
+   adds the lines that mount your partitions to the end of `S:User-Startup`, and turns
+   the original software's lines into comments.
+3. Reboot.
+
+Run it again later to update or remove the driver. Installing by hand, CD-ROMs and
+the details are in [the manual](docs/manual/02-installing.md).
 
 ## Mount parameters
 
