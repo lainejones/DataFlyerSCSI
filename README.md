@@ -100,7 +100,12 @@ leaves the RDB as it is; correct it in HDToolBox, which changes no data.
 
 ## Status
 
-1.0.9 (November 2026). In daily use since 1.0 on the development A1200 (TF1232 68030, a ZuluSCSI as hard disks and
+1.0.10. **Works together with [IDESCSI](https://github.com/lainejones/IDESCSI)** (from 48.12) on a TF1230 or TF1232: the drives on
+the accelerator's own IDE port stay with IDESCSI's `scsi.device`, and this driver looks after the SCSI drives and the motherboard's IDE
+port. Earlier versions redirected units 0 and 1 of that `scsi.device` to the motherboard's port: don't mix them. With IDESCSI running
+there, the SCSI drives are reachable as units of `dataflyer.device` only, not as units 2 to 6 of `scsi.device`.
+
+In daily use since 1.0 on the development A1200 (TF1232 68030, a ZuluSCSI as hard disks and
 CD-ROM, a CompactFlash on the built-in IDE port), installed by the package's installer.
 Tested in WinUAE as well, which emulates the board. Known: one stall of file-system reads after
 a very large write was seen once during testing and could not be reproduced in repeated runs;

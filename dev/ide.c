@@ -601,6 +601,46 @@ static LONG sd_abortio(REG(a1, struct IOStdReq *io), REG(a6, struct Device *dev)
     return 0;                                         /* ours finish on their own */
 }
 
+/* IDESCSI in the place of the ROM's scsi.device may run the IDE port of an accelerator (TF1230/TF1232, $DA4000) instead of the
+ * motherboard's. Those drives are not on the port the card switches: its units must stay as they are. Which port it is shows
+ * in the drive's address registers after a read: they hold the block's number. Only looked at, never written, and only
+ * believed when they follow two different blocks. Somebody else's request may come in between: then once more.
+ * 1 = another port, 0 = the motherboard's, -1 = cannot tell */
+static int sd_elsewhere(struct IOStdReq *io, UBYTE *buf)
+{
+    static const ULONG port[2] = { 0xDA4000UL, IDE_BASE };
+    int try, i, p;
+    for (try = 0; try < 50; try++) {
+        UBYTE hit[2] = { 0, 0 };
+        for (i = 0; i < 2; i++) {
+            UWORD lba = i ? 0x2aa : 0x155;
+            io->io_Command = CMD_READ;
+            io->io_Data = buf;
+            io->io_Length = 512;
+            io->io_Offset = (ULONG)lba << 9;
+            SetSignal(0, SIGF_SINGLE);
+            if (DoIO((struct IORequest *)io)) return -1;
+            for (p = 0; p < 2; p++) {
+                volatile UBYTE *r = (volatile UBYTE *)port[p];
+                if (r[3 * 4 + 2] == (UBYTE)lba && r[4 * 4 + 2] == (UBYTE)(lba >> 8) && r[5 * 4 + 2] == 0) hit[p]++;
+            }
+        }
+        if (hit[0] == 2 && hit[1] != 2) return 1;
+        if (hit[1] == 2 && hit[0] != 2) return 0;
+    }
+    return -1;
+}
+
+static int is_idescsi(struct Device *d)
+{
+    static const char name[] = "IDESCSI ";
+    const char *s = (const char *)d->dd_Library.lib_IdString;
+    int i;
+    if (!s) return 0;
+    for (i = 0; i < 8; i++) if (s[i] != name[i]) return 0;
+    return 1;
+}
+
 /* before the card's port is switched for the first time; with the task up */
 int ide_takeover(void)
 {
@@ -630,6 +670,19 @@ int ide_takeover(void)
             if (OpenDevice((STRPTR)"scsi.device", k, (struct IORequest *)&sd_io[k], 0) == 0)
                 sd_unit[k] = sd_io[k].io_Unit;
         }
+        if (is_idescsi(sdev) && (sd_unit[0] || sd_unit[1])) {
+            int e = -1;
+            for (k = 0; k < 2 && e < 0; k++)
+                if (sd_unit[k]) e = sd_elsewhere(&sd_io[k], buf);
+            if (e) {                                  /* not ours to take, or not known: hands off */
+                for (k = 0; k < 2; k++)
+                    if (sd_unit[k]) { CloseDevice((struct IORequest *)&sd_io[k]); sd_unit[k] = NULL; }
+                sdev = NULL;
+                if (e < 0) { ReleaseSemaphore(&buslock); return 0; }
+            }
+        }
+    }
+    if (sdev) {
         Forbid();
         sd_old_open    = SetFunction((struct Library *)sdev, -6,  (APTR)sd_open);
         sd_old_close   = SetFunction((struct Library *)sdev, -12, (APTR)sd_close);

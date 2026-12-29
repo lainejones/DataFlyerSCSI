@@ -49,6 +49,12 @@ requests now reach this driver. ATA disks get the SCSI commands a file system
 uses translated into ATA ones; an ATAPI drive (a CD-ROM) takes them as they
 are. Requests that arrive during the takeover wait for it.
 
+**With IDESCSI on an accelerator's IDE port.** [IDESCSI](https://github.com/lainejones/IDESCSI) is a `scsi.device` that can run the IDE port
+of a TF1230 or TF1232 instead of the motherboard's. Its drives are not on the port the card switches, so the driver leaves that
+`scsi.device` alone and looks after the motherboard's port only (units 100 and 101 of `dataflyer.device`). It finds out by reading two
+blocks and looking at which port's address registers hold their numbers. If neither does, it does not open rather than guess.
+In this case the SCSI drives are not reachable as units 2 to 6 of `scsi.device`: use `dataflyer.device`.
+
 **Data transfer.** The 53C80 has no DMA on this card; the CPU moves every byte
 through a port on the card. The driver checks once that the chip has a byte
 and then reads 256 bytes blind, because the card holds the CPU until each
